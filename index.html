@@ -237,6 +237,57 @@
       font-weight: 500;
     }
 
+    /* Currency strip */
+    .fx-bar {
+      background: var(--paper-inset);
+      border-bottom: 1px solid var(--rule);
+      padding: 6px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+
+    .fx-chips {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .fx-chip {
+      background: var(--paper-elevated);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 2px 7px;
+      white-space: nowrap;
+    }
+
+    .fx-chip strong { color: var(--ink); }
+
+    .fx-calc {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .fx-input {
+      appearance: none;
+      width: 72px;
+      background: var(--paper-elevated);
+      border: 1px solid var(--rule-strong);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font: inherit;
+      font-size: 0.8rem;
+      color: var(--ink);
+      text-align: right;
+    }
+
     /* Tips collapsible strip */
     .tips-strip {
       background: var(--paper-inset);
@@ -548,6 +599,15 @@
         </button>
       </div>
       <span id="visibleCount" class="count-note tabular"></span>
+    </div>
+
+    <div class="fx-bar" aria-label="Euro to Czech Koruna quick reference">
+      <div class="fx-chips tabular" id="fxChips"></div>
+      <div class="fx-calc tabular">
+        <input id="fxEur" class="fx-input" type="number" min="0" step="any" value="1" aria-label="Euro amount"> €
+        <span>⇄</span>
+        <input id="fxCzk" class="fx-input" type="number" min="0" step="any" aria-label="Czech Koruna amount"> Kč
+      </div>
     </div>
 
     <aside id="tipsStrip" class="tips-strip" hidden>
@@ -1057,6 +1117,36 @@
     });
 
     fitBtn.addEventListener("click", fitVisiblePins);
+
+    // EUR <-> CZK quick reference & converter (ponytail: fallback rate 24.43 if offline)
+    let eurCzkRate = 24.43;
+    const fxChipsEl = document.getElementById("fxChips");
+    const fxEurEl = document.getElementById("fxEur");
+    const fxCzkEl = document.getElementById("fxCzk");
+
+    function renderFx() {
+      const refs = [1, 5, 10, 25, 50, 100];
+      fxChipsEl.innerHTML = refs
+        .map((e) => `<span class="fx-chip"><strong>${e} €</strong> ≈ ${Math.round(e * eurCzkRate).toLocaleString("en-US")} Kč</span>`)
+        .join("");
+      fxCzkEl.value = (Number(fxEurEl.value || 0) * eurCzkRate).toFixed(0);
+    }
+
+    fxEurEl.addEventListener("input", () => {
+      const v = parseFloat(fxEurEl.value);
+      fxCzkEl.value = Number.isFinite(v) ? (v * eurCzkRate).toFixed(0) : "";
+    });
+
+    fxCzkEl.addEventListener("input", () => {
+      const v = parseFloat(fxCzkEl.value);
+      fxEurEl.value = Number.isFinite(v) ? (v / eurCzkRate).toFixed(2) : "";
+    });
+
+    renderFx();
+    fetch("https://api.frankfurter.dev/v1/latest?base=EUR&symbols=CZK")
+      .then((r) => r.json())
+      .then((d) => { if (d?.rates?.CZK) { eurCzkRate = d.rates.CZK; renderFx(); } })
+      .catch(() => {});
 
     syncSavedCount();
     render(true);

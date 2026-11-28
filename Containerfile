@@ -1,2 +1,2 @@
-FROM docker.io/library/nginx:alpine
-COPY index.html /usr/share/nginx/html/index.html
+FROM ghcr.io/static-web-server/static-web-server:2
+COPY index.html /public/index.html

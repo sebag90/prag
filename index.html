@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prague Map Guide — Pins, Restaurants &amp; Geheimtipps</title>
+  <meta name="description" content="Interactive Prague map guide with color-coded pins for Geheimtipps, restaurants, coffee & wine, and attractions.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <style>
+    :root {
+      --paper: #f7f3eb;
+      --paper-elevated: #fcfaf5;
+      --paper-inset: #efe9dc;
+      --ink: #1d1b18;
+      --ink-muted: #575047;
+      --ink-soft: #756c60;
+      --rule: #ddd4c4;
+      --rule-strong: #c2b6a1;
+
+      --c-secret: #1f6b58;
+      --c-secret-bg: #dff0eb;
+      --c-food: #b93f28;
+      --c-food-bg: #f6e1dc;
+      --c-drink: #7a3e76;
+      --c-drink-bg: #efe2ee;
+      --c-sight: #b57414;
+      --c-sight-bg: #f6ebd5;
+
+      --font-serif: "Newsreader", Georgia, serif;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    ::selection {
+      background: var(--c-food);
+      color: var(--paper-elevated);
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--c-food);
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 3px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--c-food);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--paper-elevated);
+      border-bottom: 1px solid var(--rule);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      z-index: 500;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-family: var(--font-serif);
+      font-size: 1.35rem;
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      margin: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-sub {
+      font-size: 0.84rem;
+      color: var(--ink-soft);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      appearance: none;
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font: inherit;
+      font-size: 0.86rem;
+      color: var(--ink);
+      width: 220px;
+    }
+
+    .search-box::placeholder { color: var(--ink-soft); }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--rule-strong);
+      background: var(--paper);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.83rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .pill-btn:hover { border-color: var(--ink); }
+
+    .pill-btn[aria-pressed="true"] {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper-elevated);
+    }
+
+    /* Filter bar */
+    .filterbar {
+      background: var(--paper);
+      border-bottom: 1px solid var(--rule);
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      z-index: 450;
+    }
+
+    .cat-pills {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .cat-pill {
+      appearance: none;
+      border: 1px solid var(--rule-strong);
+      background: var(--paper-elevated);
+      color: var(--ink-muted);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 140ms ease;
+    }
+
+    .cat-pill:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+
+    .cat-pill[aria-pressed="true"] {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper-elevated);
+    }
+
+    .cat-pill[data-cat="secret"][aria-pressed="true"] {
+      background: var(--c-secret);
+      border-color: var(--c-secret);
+    }
+
+    .cat-pill[data-cat="food"][aria-pressed="true"] {
+      background: var(--c-food);
+      border-color: var(--c-food);
+    }
+
+    .cat-pill[data-cat="drink"][aria-pressed="true"] {
+      background: var(--c-drink);
+      border-color: var(--c-drink);
+    }
+
+    .cat-pill[data-cat="sight"][aria-pressed="true"] {
+      background: var(--c-sight);
+      border-color: var(--c-sight);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
+    }
+
+    .count-note {
+      font-size: 0.82rem;
+      color: var(--ink-soft);
+      font-weight: 500;
+    }
+
+    /* Tips collapsible strip */
+    .tips-strip {
+      background: var(--paper-inset);
+      border-bottom: 1px solid var(--rule);
+      padding: 12px 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+    }
+
+    .tips-strip[hidden] { display: none; }
+    .tips-strip strong { color: var(--ink); display: block; margin-bottom: 2px; }
+
+    /* Workspace */
+    .workspace {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 400px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      overflow-y: auto;
+      border-right: 1px solid var(--rule);
+      background: var(--paper);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scrollbar-color: var(--rule-strong) var(--paper);
+      scrollbar-width: thin;
+    }
+
+    .spot-card {
+      background: var(--paper-elevated);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      padding: 13px 14px;
+      cursor: pointer;
+      transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+    }
+
+    .spot-card:hover {
+      border-color: var(--rule-strong);
+      box-shadow: 0 6px 16px -12px rgba(29, 27, 24, 0.25);
+    }
+
+    .spot-card.is-active {
+      border-color: var(--ink);
+      background: #fffdf8;
+      box-shadow: 0 8px 20px -12px rgba(29, 27, 24, 0.35);
+    }
+
+    .spot-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: 8px;
+    }
+
+    .spot-title {
+      font-family: var(--font-serif);
+      font-size: 1.12rem;
+      font-weight: 500;
+      line-height: 1.2;
+      margin: 0 0 3px;
+    }
+
+    .spot-district {
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-secret { background: var(--c-secret-bg); color: var(--c-secret); }
+    .badge-food { background: var(--c-food-bg); color: var(--c-food); }
+    .badge-drink { background: var(--c-drink-bg); color: var(--c-drink); }
+    .badge-sight { background: var(--c-sight-bg); color: var(--c-sight); }
+
+    .spot-note {
+      margin: 8px 0 10px;
+      font-size: 0.87rem;
+      color: var(--ink-muted);
+    }
+
+    .spot-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--rule);
+      font-size: 0.79rem;
+      color: var(--ink-soft);
+    }
+
+    .spot-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .save-mini {
+      appearance: none;
+      border: 1px solid var(--rule-strong);
+      background: transparent;
+      color: var(--ink-muted);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .save-mini[aria-pressed="true"] {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper-elevated);
+    }
+
+    .empty-box {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--ink-muted);
+      border: 1px dashed var(--rule-strong);
+      border-radius: 10px;
+      background: var(--paper-elevated);
+      font-size: 0.9rem;
+    }
+
+    /* Map */
+    .map-wrap {
+      position: relative;
+      height: 100%;
+      width: 100%;
+    }
+
+    #map {
+      height: 100%;
+      width: 100%;
+      background: #e9e4d9;
+    }
+
+    .fit-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 420;
+      appearance: none;
+      border: 1px solid var(--rule-strong);
+      background: rgba(252, 250, 245, 0.95);
+      backdrop-filter: blur(6px);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(29, 27, 24, 0.14);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fit-btn:hover { border-color: var(--ink); }
+
+    /* Custom Leaflet markers & popups */
+    .pin-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .pin-marker.is-selected svg {
+      transform: scale(1.25);
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));
+    }
+
+    .leaflet-popup-content-wrapper {
+      background: var(--paper-elevated);
+      color: var(--ink);
+      border-radius: 10px;
+      border: 1px solid var(--rule);
+      box-shadow: 0 12px 28px -10px rgba(29, 27, 24, 0.3);
+      font-family: var(--font-sans);
+    }
+
+    .leaflet-popup-tip { background: var(--paper-elevated); }
+
+    .popup-body {
+      min-width: 220px;
+      max-width: 260px;
+    }
+
+    .popup-body h3 {
+      font-family: var(--font-serif);
+      font-size: 1.1rem;
+      font-weight: 500;
+      margin: 6px 0 2px;
+      line-height: 1.2;
+    }
+
+    .popup-dist {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      margin-bottom: 6px;
+    }
+
+    .popup-note {
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+      margin: 0 0 10px;
+      line-height: 1.45;
+    }
+
+    .popup-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--rule);
+      font-size: 0.8rem;
+    }
+
+    .icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    @media (max-width: 860px) {
+      .app { height: auto; min-height: 100dvh; overflow: visible; }
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 52vh auto;
+      }
+      .map-wrap { order: -1; height: 52vh; }
+      .sidebar {
+        border-right: none;
+        border-top: 1px solid var(--rule);
+        overflow-y: visible;
+      }
+      .search-box { width: 100%; flex: 1 1 180px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand-group">
+        <h1 class="brand">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          Prague Map Guide
+        </h1>
+        <span class="brand-sub">Pins by category — click any pin or card</span>
+      </div>
+      <div class="top-actions">
+        <input id="searchInput" class="search-box" type="search" placeholder="Search district, dish, spot…" aria-label="Search spots">
+        <button id="savedFilterBtn" class="pill-btn" type="button" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          Saved <span id="savedCount" class="tabular">0</span>
+        </button>
+        <button id="tipsBtn" class="pill-btn" type="button" aria-pressed="false" aria-controls="tipsStrip">
+          Local Tips
+        </button>
+      </div>
+    </header>
+
+    <div class="filterbar">
+      <div class="cat-pills" role="group" aria-label="Filter pins by category">
+        <button class="cat-pill" type="button" data-cat="all" aria-pressed="true">All Pins</button>
+        <button class="cat-pill" type="button" data-cat="secret" aria-pressed="false">
+          <span class="dot" style="background: var(--c-secret);"></span> Geheimtipps
+        </button>
+        <button class="cat-pill" type="button" data-cat="food" aria-pressed="false">
+          <span class="dot" style="background: var(--c-food);"></span> Restaurants
+        </button>
+        <button class="cat-pill" type="button" data-cat="drink" aria-pressed="false">
+          <span class="dot" style="background: var(--c-drink);"></span> Coffee, Wine &amp; Beer
+        </button>
+        <button class="cat-pill" type="button" data-cat="sight" aria-pressed="false">
+          <span class="dot" style="background: var(--c-sight);"></span> Attractions
+        </button>
+      </div>
+      <span id="visibleCount" class="count-note tabular"></span>
+    </div>
+
+    <aside id="tipsStrip" class="tips-strip" hidden>
+      <div><strong>PID Lítačka &amp; Tram 22</strong>Get a 72h pass (<span class="tabular">330 CZK</span>) in the app. Tram 22 climbs straight up to Strahov &amp; Prague Castle.</div>
+      <div><strong>Beat the crowds</strong>Old Town Square &amp; Charles Bridge are best before <span class="tabular">08:30</span> or after <span class="tabular">21:00</span>. Spend midday across the river or in Vyšehrad.</div>
+      <div><strong>Spot real Czech food</strong>Look for weekday <em>Denní menu</em> chalkboards (<span class="tabular">145–195 CZK</span>). Skip photo menus &amp; "Trdelník" stands.</div>
+      <div><strong>Cash &amp; Tipping</strong>Always pay in <strong>CZK</strong> on card terminals. Keep <span class="tabular">~500 CZK</span> cash for park beer gardens; round up <span class="tabular">~10%</span> for tips.</div>
+    </aside>
+
+    <main class="workspace">
+      <section class="sidebar" id="sidebar" aria-label="Places list"></section>
+
+      <div class="map-wrap">
+        <button id="fitBtn" class="fit-btn" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          Fit visible pins
+        </button>
+        <div id="map" role="region" aria-label="Interactive map of Prague spots"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const CATS = {
+      secret: { label: "Geheimtipp", color: "#1f6b58", badgeClass: "badge-secret" },
+      food:   { label: "Restaurant", color: "#b93f28", badgeClass: "badge-food" },
+      drink:  { label: "Coffee, Wine & Beer", color: "#7a3e76", badgeClass: "badge-drink" },
+      sight:  { label: "Attraction", color: "#b57414", badgeClass: "badge-sight" }
+    };
+
+    const SPOTS = [
+      // Geheimtipps
+      {
+        id: "novy-svet",
+        name: "Nový Svět",
+        district: "Hradčany",
+        cat: "secret",
+        coords: [50.09092, 14.39144],
+        price: "Free walk",
+        note: "Forgotten 17th-century lane of tiny painted cottages 5 min north of Prague Castle where astronomer Tycho Brahe lived. Dead quiet in the morning."
+      },
+      {
+        id: "vojanovy-sady",
+        name: "Vojanovy sady",
+        district: "Malá Strana",
+        cat: "secret",
+        coords: [50.08876, 14.40846],
+        price: "Free · Daily",
+        note: "Prague's oldest walled baroque garden, hidden behind an unmarked gate on U Lužického semináře. Peacocks, fruit trees, utter peace 2 min from Charles Bridge."
+      },
+      {
+        id: "certovka",
+        name: "Čertovka (Devil's Stream)",
+        district: "Kampa / Malá Strana",
+        cat: "secret",
+        coords: [50.08648, 14.40768],
+        price: "Free",
+        note: "Narrow mill stream slipping directly under Charles Bridge past old waterwheels. Enter from Říční street or the Kampa stairs."
+      },
+      {
+        id: "tynska-ulicka",
+        name: "Týnská ulička & Ungelt",
+        district: "Staré Město",
+        cat: "secret",
+        coords: [50.08843, 14.42235],
+        price: "Free",
+        note: "Medieval back lane right behind Týn Church connecting to the quiet Ungelt merchant courtyard—steps from the main square yet virtually empty."
+      },
+      {
+        id: "zahrada-na-valech",
+        name: "Zahrada na Valech (South Rampart Gardens)",
+        district: "Hradčany",
+        cat: "secret",
+        coords: [50.09056, 14.40281],
+        price: "Free · Apr–Oct",
+        note: "Free gardens along the castle's south ramparts via the Bull Staircase—sweeping views over Malá Strana's red roofs without the courtyard crowds."
+      },
+      {
+        id: "seminarska-zahrada",
+        name: "Seminářská zahrada",
+        district: "Petřín / Malá Strana",
+        cat: "secret",
+        coords: [50.08391, 14.39949],
+        price: "Free",
+        note: "Fruit orchard path above Malá Strana framing the classic postcard angle of Prague Castle over terracotta rooftops, without paying for Petřín Tower."
+      },
+      {
+        id: "vysehrad",
+        name: "Vyšehrad Fortress & Clifftop Path",
+        district: "Vyšehrad",
+        cat: "secret",
+        coords: [50.06421, 14.41945],
+        price: "Free park",
+        note: "10th-century cliff fortress south of the center with an 11th-c. Romanesque rotunda, Slavín cemetery, and reverse-angle views up the Vltava toward the castle."
+      },
+      {
+        id: "vitkov",
+        name: "Vítkov Hill & Jan Žižka Statue",
+        district: "Žižkov",
+        cat: "secret",
+        coords: [50.08853, 14.44995],
+        price: "Free hill",
+        note: "One of the world's largest equestrian bronze statues atop a wooded ridge looking west over the city skyline. Virtually zero tourists."
+      },
+      {
+        id: "frantiskanska",
+        name: "Františkánská zahrada",
+        district: "Nové Město",
+        cat: "secret",
+        coords: [50.08215, 14.42393],
+        price: "Free",
+        note: "Hidden monastery rose garden inside a city block off Jungmannovo náměstí—an instant quiet refuge right beside Wenceslas Square."
+      },
+
+      // Restaurants
+      {
+        id: "lokal",
+        name: "Lokál Dlouhááá",
+        district: "Staré Město · Dlouhá 33",
+        cat: "food",
+        coords: [50.09070, 14.42576],
+        price: "$$ · 250–380 CZK",
+        note: "Lively Czech hospoda packed with locals. Unpasteurized tank Pilsner Urquell, crisp pork schnitzel, svíčková, and fried cheese. Book dinner."
+      },
+      {
+        id: "kantyna",
+        name: "Kantýna",
+        district: "Nové Město · Politických vězňů 5",
+        cat: "food",
+        coords: [50.08336, 14.42873],
+        price: "$$–$$$ · Butcher counter",
+        note: "Former bank hall turned butcher-counter dining room: pick Czech aged beef, tartare, sausages, or smoked tongue and eat at communal tables."
+      },
+      {
+        id: "u-kroka",
+        name: "U Kroka",
+        district: "Vyšehrad · Vratislavova 12",
+        cat: "food",
+        coords: [50.06663, 14.41788],
+        price: "$$ · 260–420 CZK",
+        note: "Beloved neighborhood tavern below Vyšehrad. Famous for česnečka (garlic soup), dark-lager roasted pork knee, and pork cheeks. Reserve ahead."
+      },
+      {
+        id: "vycep",
+        name: "Výčep",
+        district: "Vinohrady · Korunní 92",
+        cat: "food",
+        coords: [50.07529, 14.45360],
+        price: "$$–$$$ · 320–500 CZK",
+        note: "Elevated Moravian Wallachian cooking (short-rib buns, wild boar, grilled trout) paired with unpasteurized Dalešice lager."
+      },
+      {
+        id: "kuchyn",
+        name: "Kuchyň",
+        district: "Hradčany · Hradčanské nám. 1",
+        cat: "food",
+        coords: [50.08919, 14.39786],
+        price: "$$$ · 350–550 CZK",
+        note: "Right by Prague Castle with terrace views yet genuinely local-grade: modern Czech grandma cooking served straight from pots on the pass."
+      },
+      {
+        id: "cafe-imperial",
+        name: "Café Imperial",
+        district: "Nové Město · Na Poříčí 15",
+        cat: "food",
+        coords: [50.08992, 14.43281],
+        price: "$$$ · Book ahead",
+        note: "Dazzling 1914 Art Deco ceramic-tiled dining hall. Classic Czech braised veal cheeks, duck confit, and indulgent breakfasts."
+      },
+      {
+        id: "pho-anglicka",
+        name: "Pho Vietnam Anglická",
+        district: "Vinohrady · Anglická 6",
+        cat: "food",
+        coords: [50.07696, 14.43114],
+        price: "$ · ~190 CZK",
+        note: "Prague's vibrant Vietnamese scene shines in this quick cellar spot near Náměstí Míru: aromatic Hanoi beef phở and bún chả."
+      },
+
+      // Coffee, Wine & Beer
+      {
+        id: "riegrovy-sady",
+        name: "Riegrovy sady Beer Garden",
+        district: "Vinohrady",
+        cat: "drink",
+        coords: [50.08018, 14.43929],
+        price: "~65 CZK beer · Cash",
+        note: "Locals' favorite sunset slope instead of Letná. Grab a cold Bernard, sit on the grass, and watch sunset behind Prague Castle."
+      },
+      {
+        id: "letna-beer-garden",
+        name: "Letná Beer Garden",
+        district: "Letná · Letenské sady",
+        cat: "drink",
+        coords: [50.09580, 14.42270],
+        price: "~65 CZK beer",
+        note: "Chestnut-shaded terrace high above the Vltava river bend with the classic panoramic view of Prague's bridges."
+      },
+      {
+        id: "vsehrdova-wine",
+        name: "Všehrdova Wine Bars",
+        district: "Malá Strana",
+        cat: "drink",
+        coords: [50.08153, 14.40696],
+        price: "~80 CZK / glass",
+        note: "Quiet street two blocks behind tourist Malá Strana lined with small, authentic Moravian wine bars poured by the glass."
+      },
+      {
+        id: "eska",
+        name: "Eska Bakery & Café",
+        district: "Karlín · Pernerova 49",
+        cat: "drink",
+        coords: [50.09133, 14.45442],
+        price: "$$ · Bakery & Brunch",
+        note: "Industrial Karlín icon: wood-fired sourdough bread, whipped fermented butter, creative breakfasts, and specialty filter coffee."
+      },
+      {
+        id: "cafe-letka",
+        name: "Café Letka",
+        district: "Letná · Letohradská 44",
+        cat: "drink",
+        coords: [50.09819, 14.42536],
+        price: "$–$$ · Coffee",
+        note: "Distressed interwar plaster walls, tall windows, vintage chandeliers, and great specialty espresso right off Letná Park."
+      },
+      {
+        id: "dos-mundos",
+        name: "Dos Mundos Coffee",
+        district: "Vinohrady · Korunní 31",
+        cat: "drink",
+        coords: [50.07551, 14.44293],
+        price: "$–$$ · Roastery",
+        note: "Flagship café of one of Prague's top craft roasters—great espresso, pastries, and brunch in leafy Vinohrady."
+      },
+      {
+        id: "grand-cafe-orient",
+        name: "Grand Café Orient",
+        district: "Staré Město · Ovocný trh 19",
+        cat: "drink",
+        coords: [50.08691, 14.42547],
+        price: "$$ · Café",
+        note: "Inside the House of the Black Madonna: the only surviving Cubist café interior in the world. Stop for coffee and a věneček pastry."
+      },
+
+      // Attractions
+      {
+        id: "prague-castle",
+        name: "Prague Castle & St. Vitus Cathedral",
+        district: "Hradčany",
+        cat: "sight",
+        coords: [50.09081, 14.40052],
+        price: "Grounds free · Circuit 450 CZK",
+        note: "Arrive before 09:00 via Tram 22. St. Vitus stained glass, Old Royal Palace, and Golden Lane—exit south through Zahrada na Valech."
+      },
+      {
+        id: "charles-bridge",
+        name: "Charles Bridge (Karlův most)",
+        district: "Old Town ↔ Malá Strana",
+        cat: "sight",
+        coords: [50.08618, 14.41361],
+        price: "Free",
+        note: "14th-century stone bridge lined with 30 Baroque statues. Magical at 07:30 or after 21:30; gridlocked midday."
+      },
+      {
+        id: "old-town-square",
+        name: "Old Town Square & Astronomical Clock",
+        district: "Staré Město",
+        cat: "sight",
+        coords: [50.08745, 14.42097],
+        price: "Free exterior",
+        note: "Catch the hourly Astronomical Clock chime, admire Týn Church, then slip behind it into Týnská ulička to escape the crowd."
+      },
+      {
+        id: "strahov",
+        name: "Strahov Monastery Library",
+        district: "Hradčany · Strahovské nádvoří 1",
+        cat: "sight",
+        coords: [50.08664, 14.39009],
+        price: "190 CZK",
+        note: "Two breathtaking Baroque frescoed library halls plus an on-site monastic brewery overlooking the valley."
+      }
+    ];
+
+    const STORAGE_KEY = "prag-map-saved-v1";
+    const state = {
+      cat: "all",
+      search: "",
+      savedOnly: false,
+      activeId: null,
+      saved: new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"))
+    };
+
+    // Init Leaflet map
+    const map = L.map("map", { zoomControl: true }).setView([50.0845, 14.4215], 14);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19
+    }).addTo(map);
+
+    const markersLayer = L.layerGroup().addTo(map);
+    const markerById = new Map();
+
+    const sidebarEl = document.getElementById("sidebar");
+    const searchEl = document.getElementById("searchInput");
+    const savedBtn = document.getElementById("savedFilterBtn");
+    const savedCountEl = document.getElementById("savedCount");
+    const visibleCountEl = document.getElementById("visibleCount");
+    const tipsBtn = document.getElementById("tipsBtn");
+    const tipsStrip = document.getElementById("tipsStrip");
+    const fitBtn = document.getElementById("fitBtn");
+
+    const mapUrl = (spot) =>
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.name + ", Prague")}`;
+
+    function pinIcon(color, active) {
+      return L.divIcon({
+        className: `pin-marker${active ? " is-selected" : ""}`,
+        iconSize: [28, 36],
+        iconAnchor: [14, 35],
+        popupAnchor: [0, -30],
+        html: `<svg width="28" height="36" viewBox="0 0 28 36" aria-hidden="true">
+          <path d="M14 1.5C7.1 1.5 1.5 7.1 1.5 14c0 9.4 12.5 20.5 12.5 20.5S26.5 23.4 26.5 14C26.5 7.1 20.9 1.5 14 1.5z"
+                fill="${color}" stroke="#fcfaf5" stroke-width="2.2"/>
+          <circle cx="14" cy="13.5" r="4.5" fill="#fcfaf5"/>
+        </svg>`
+      });
+    }
+
+    function bookmarkSvg() {
+      return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`;
+    }
+
+    function getFilteredSpots() {
+      const q = state.search.trim().toLowerCase();
+      return SPOTS.filter((s) => {
+        if (state.cat !== "all" && s.cat !== state.cat) return false;
+        if (state.savedOnly && !state.saved.has(s.id)) return false;
+        if (q && !`${s.name} ${s.district} ${s.note} ${CATS[s.cat].label}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function popupHtml(spot) {
+      const cat = CATS[spot.cat];
+      const isSaved = state.saved.has(spot.id);
+      return `
+        <div class="popup-body">
+          <span class="badge ${cat.badgeClass}">${cat.label}</span>
+          <h3>${spot.name}</h3>
+          <div class="popup-dist">${spot.district} · <span class="tabular">${spot.price}</span></div>
+          <p class="popup-note">${spot.note}</p>
+          <div class="popup-foot">
+            <a href="${mapUrl(spot)}" target="_blank" rel="noopener">Open in Google Maps</a>
+            <button class="save-mini" type="button" data-save="${spot.id}" aria-pressed="${isSaved}">
+              ${bookmarkSvg()}
+              <span>${isSaved ? "Saved" : "Save"}</span>
+            </button>
+          </div>
+        </div>`;
+    }
+
+    function syncSavedCount() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...state.saved]));
+      savedCountEl.textContent = state.saved.size;
+    }
+
+    function selectSpot(id, panMap = true) {
+      state.activeId = id;
+      document.querySelectorAll(".spot-card").forEach((el) => {
+        const active = el.dataset.id === id;
+        el.classList.toggle("is-active", active);
+        if (active && !panMap) {
+          el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      });
+
+      markerById.forEach((marker, mId) => {
+        const spot = SPOTS.find((s) => s.id === mId);
+        marker.setIcon(pinIcon(CATS[spot.cat].color, mId === id));
+        marker.setZIndexOffset(mId === id ? 600 : 0);
+      });
+
+      const target = markerById.get(id);
+      if (target && panMap) {
+        map.flyTo(target.getLatLng(), Math.max(map.getZoom(), 15), { duration: 0.45 });
+        target.openPopup();
+      }
+    }
+
+    function render(fitAfter = false) {
+      const spots = getFilteredSpots();
+      visibleCountEl.textContent = `${spots.length} of ${SPOTS.length} pins`;
+
+      markersLayer.clearLayers();
+      markerById.clear();
+
+      spots.forEach((spot) => {
+        const cat = CATS[spot.cat];
+        const marker = L.marker(spot.coords, {
+          icon: pinIcon(cat.color, spot.id === state.activeId)
+        });
+        marker.bindPopup(() => popupHtml(spot));
+        marker.on("click", () => selectSpot(spot.id, false));
+        marker.addTo(markersLayer);
+        markerById.set(spot.id, marker);
+      });
+
+      if (!spots.length) {
+        sidebarEl.innerHTML = `<div class="empty-box">No pins match this filter. Clear the search or switch categories.</div>`;
+        return;
+      }
+
+      sidebarEl.innerHTML = spots.map((spot) => {
+        const cat = CATS[spot.cat];
+        const isSaved = state.saved.has(spot.id);
+        const activeClass = spot.id === state.activeId ? " is-active" : "";
+        return `
+          <article class="spot-card${activeClass}" data-id="${spot.id}" tabindex="0">
+            <div class="spot-head">
+              <div>
+                <h2 class="spot-title">${spot.name}</h2>
+                <div class="spot-district">${spot.district}</div>
+              </div>
+              <span class="badge ${cat.badgeClass}">${cat.label}</span>
+            </div>
+            <p class="spot-note">${spot.note}</p>
+            <div class="spot-foot">
+              <span class="tabular">${spot.price}</span>
+              <div class="spot-actions">
+                <a href="${mapUrl(spot)}" target="_blank" rel="noopener">Maps</a>
+                <button class="save-mini" type="button" data-save="${spot.id}" aria-pressed="${isSaved}">
+                  ${bookmarkSvg()}
+                  <span>${isSaved ? "Saved" : "Save"}</span>
+                </button>
+              </div>
+            </div>
+          </article>`;
+      }).join("");
+
+      if (fitAfter) fitVisiblePins();
+    }
+
+    function fitVisiblePins() {
+      const coords = [...markerById.values()].map((m) => m.getLatLng());
+      if (!coords.length) return;
+      map.fitBounds(L.latLngBounds(coords), { padding: [36, 36], maxZoom: 15 });
+    }
+
+    document.addEventListener("click", (e) => {
+      const saveBtn = e.target.closest("[data-save]");
+      if (saveBtn) {
+        e.stopPropagation();
+        const id = saveBtn.dataset.save;
+        state.saved.has(id) ? state.saved.delete(id) : state.saved.add(id);
+        syncSavedCount();
+        render(false);
+        const activeMarker = markerById.get(id);
+        if (activeMarker && activeMarker.isPopupOpen()) {
+          activeMarker.setPopupContent(popupHtml(SPOTS.find((s) => s.id === id)));
+        }
+        return;
+      }
+
+      const catBtn = e.target.closest("[data-cat]");
+      if (catBtn) {
+        state.cat = catBtn.dataset.cat;
+        document.querySelectorAll("[data-cat]").forEach((b) =>
+          b.setAttribute("aria-pressed", b === catBtn)
+        );
+        render(true);
+        return;
+      }
+
+      const card = e.target.closest(".spot-card");
+      if (card && !e.target.closest("a")) {
+        selectSpot(card.dataset.id, true);
+      }
+    });
+
+    sidebarEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        const card = e.target.closest(".spot-card");
+        if (card && e.target === card) {
+          e.preventDefault();
+          selectSpot(card.dataset.id, true);
+        }
+      }
+    });
+
+    searchEl.addEventListener("input", (e) => {
+      state.search = e.target.value;
+      render(false);
+    });
+
+    savedBtn.addEventListener("click", () => {
+      state.savedOnly = !state.savedOnly;
+      savedBtn.setAttribute("aria-pressed", state.savedOnly);
+      render(true);
+    });
+
+    tipsBtn.addEventListener("click", () => {
+      const open = tipsStrip.hidden;
+      tipsStrip.hidden = !open;
+      tipsBtn.setAttribute("aria-pressed", open);
+      setTimeout(() => map.invalidateSize(), 50);
+    });
+
+    fitBtn.addEventListener("click", fitVisiblePins);
+
+    syncSavedCount();
+    render(true);
+  </script>
+</body>
+</html>
